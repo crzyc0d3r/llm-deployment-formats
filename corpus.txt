@@ -1,0 +1,24 @@
+a model file is a promise about hardware. the faster a model runs, the fewer
+machines can run it, because speed comes from locking hardware specific
+choices into the file, and those choices only fit the hardware they were made
+for. that is why the same network ships more than once, one build per chip or
+runtime it has to serve.
+
+raw weights travel light. a checkpoint holds the numbers and nothing else, so
+it runs anywhere the framework runs, and it is exactly as fast as the
+framework around it. a safer container holds plain numbers laid out the way
+memory needs them, so there is nothing to rebuild and nothing to execute when
+the file opens. a single file bundle carries the weights, the tokenizer, and
+the chat template together, so a bare machine with no framework installed can
+still load the model and talk.
+
+an interchange graph fixes the operations and the order they run in, but
+leaves the hardware open, and the runtime picks the device when the file
+loads. a unified memory build keeps one pool of memory shared by every
+processor, so tensors are never copied between them. a compiled engine settles
+everything at build time, down to instructions tested on the exact card it
+was built for, which is why the engine will not load anywhere else.
+
+the safe default is to stop as high on the chart as the latency budget
+allows, because every row down trades reach for speed. portability is a
+budget, speed is a bill, and the format is where the two are settled.
