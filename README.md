@@ -1,10 +1,6 @@
-# llm-deployment-formats
+# Model deployment formats
 
-**The faster a model runs, the fewer machines can run it.** A model file gets
-faster by locking hardware-specific choices into the file — and those choices
-only fit the hardware they were made for. That is why production teams build
-the same model more than once: one artifact per chip or runtime it has to
-serve.
+Explore how runtime and hardware choices affect model portability. Some formats store weights for several runtimes, while compiled engines can target a specific GPU family.
 
 This lab makes that trade-off concrete. It trains one tiny character-level
 language model (pure NumPy, seconds on CPU), then ships the *same weights*
@@ -35,43 +31,26 @@ python bundle_chat.py artifacts/model.tlmb "one file "   # run from the bundle a
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    C[corpus.txt] --> T[train.py<br/>TinyLM, pure NumPy]
-    T --> W[canonical weights<br/>+ config + vocab + chat template]
-    W --> F1[f01 pickle<br/>model.pkl]
-    W --> F2[f02 safetensors<br/>model.safetensors]
-    W --> F3[f03 bundle<br/>model.tlmb]
-    W --> F4[f04 graph<br/>graph.json + weights]
-    W --> F5[f05 memory pool<br/>model.pool]
-    W --> F6[f06 engine<br/>engine/ + fingerprint]
-    F1 --> R[run_all.py harness<br/>load + generate + time each]
-    F2 --> R
-    F3 --> R
-    F4 --> R
-    F5 --> R
-    F6 --> R
-    R --> CH[portability chart<br/>+ identical-output proof]
-```
+![Model deployment formats workflow from corpus.txt to portability chart](docs/architecture.svg)
 
 ## Code map
 
 | Path | Responsibility |
 | --- | --- |
-| `corpus.txt` | Tiny original training text (about model shipping, fittingly). |
-| `model/tokenizer.py` | Character tokenizer + the chat-template constant bundles carry as metadata. |
-| `model/tinylm.py` | The model: embedding -> tanh MLP -> softmax, with manual-backprop training and sampling. |
-| `train.py` | Trains on the corpus and returns `(model, tokenizer)`. |
-| `formats/f01_pickle.py` | Checkpoint save/load via pickle. |
-| `formats/pickle_payload_demo.py` | Benign `__reduce__` payload that fires during `pickle.load`, contrasted with a safetensors load that cannot. |
-| `formats/f02_safetensors.py` | The safetensors layout from spec: u64 header length, JSON header with `data_offsets`, contiguous buffer; zero-copy reader. |
-| `formats/f03_gguf_style.py` | Single-file bundle (magic/version/metadata/aligned tensors) + self-contained `generate()` that needs no model source. |
-| `formats/f04_onnx_style.py` | Explicit operator graph + `InferenceSession` with execution-provider selection and matmul+add fusion at session build. |
-| `formats/f05_unified_memory.py` | One pool file, memory-mapped once; cpu/gpu views share the mapping (asserted). |
-| `formats/f06_engine.py` | Build-time kernel autotuning, per-position weight pre-reshape, hardware fingerprint, `EngineMismatchError` on foreign hardware. |
-| `run_all.py` | Orchestrates train -> export x6 -> load x6 -> generate x6, checks identical outputs, prints the chart. |
-| `bundle_chat.py` | "Bare machine" runner: imports only the bundle reader. |
-| `real_world/README.md` | The same six steps with production tooling (torch, safetensors, llama.cpp, optimum/onnxruntime, mlx-lm, trtllm-build). |
+| [`corpus.txt`](corpus.txt) | Tiny original training text (about model shipping, fittingly). |
+| [`model/tokenizer.py`](model/tokenizer.py) | Character tokenizer + the chat-template constant bundles carry as metadata. |
+| [`model/tinylm.py`](model/tinylm.py) | The model: embedding -> tanh MLP -> softmax, with manual-backprop training and sampling. |
+| [`train.py`](train.py) | Trains on the corpus and returns `(model, tokenizer)`. |
+| [`formats/f01_pickle.py`](formats/f01_pickle.py) | Checkpoint save/load via pickle. |
+| [`formats/pickle_payload_demo.py`](formats/pickle_payload_demo.py) | Benign `__reduce__` payload that fires during `pickle.load`, contrasted with a safetensors load that cannot. |
+| [`formats/f02_safetensors.py`](formats/f02_safetensors.py) | The safetensors layout from spec: u64 header length, JSON header with `data_offsets`, contiguous buffer; zero-copy reader. |
+| [`formats/f03_gguf_style.py`](formats/f03_gguf_style.py) | Single-file bundle (magic/version/metadata/aligned tensors) + self-contained `generate()` that needs no model source. |
+| [`formats/f04_onnx_style.py`](formats/f04_onnx_style.py) | Explicit operator graph + `InferenceSession` with execution-provider selection and matmul+add fusion at session build. |
+| [`formats/f05_unified_memory.py`](formats/f05_unified_memory.py) | One pool file, memory-mapped once; cpu/gpu views share the mapping (asserted). |
+| [`formats/f06_engine.py`](formats/f06_engine.py) | Build-time kernel autotuning, per-position weight pre-reshape, hardware fingerprint, `EngineMismatchError` on foreign hardware. |
+| [`run_all.py`](run_all.py) | Orchestrates train -> export x6 -> load x6 -> generate x6, checks identical outputs, prints the chart. |
+| [`bundle_chat.py`](bundle_chat.py) | "Bare machine" runner: imports only the bundle reader. |
+| [`real_world/README.md`](real_world/README.md) | The same six steps with production tooling (torch, safetensors, llama.cpp, optimum/onnxruntime, mlx-lm, trtllm-build). |
 
 ## What is real and what is simulated
 
